@@ -1,87 +1,102 @@
-import { useRef, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Icon, IrisLogo } from "./Hud";
 import { supabase } from "../lib/supabaseClient";
 
 const markdownComponents = {
   table({ children }) {
     return (
-      <div className="ai-table-scroll">
+      <div className="ai-table-scroll" role="region" aria-label="Intelligence report table" tabIndex={0}>
         <table>{children}</table>
       </div>
     );
+  },
+  pre({ children }) {
+    return <pre tabIndex={0} aria-label="Intelligence report code sample">{children}</pre>;
   }
 };
 
+const pendingAnswers = new Map();
+const requestListeners = new Set();
+
+function subscribeToRequests(listener) {
+  requestListeners.add(listener);
+  return () => requestListeners.delete(listener);
+}
+
+function notifyRequestListeners() {
+  requestListeners.forEach(listener => listener());
+}
+
+async function requestAnswer(questionId, regenerate) {
+  try {
+    const { data, error } = await supabase.functions.invoke("swift-action", {
+      body: { questionId, regenerate }
+    });
+
+    if (error) {
+      let details;
+      try {
+        details = await error.context?.json?.();
+      } catch {
+        details = null;
+      }
+      throw new Error(details?.error || error.message);
+    }
+
+    if (typeof data?.answer !== "string" || !data.answer.trim()) {
+      throw new Error("No AI answer received.");
+    }
+
+    return {
+      answer: data.answer,
+      message: data.cached ? "Saved intelligence report loaded" : "Intelligence report saved"
+    };
+  } catch (error) {
+    const details = error instanceof Error ? error.message : "Please try again.";
+    return {
+      message: `Could not ${regenerate ? "regenerate" : "generate"} the AI answer. ${details}`
+    };
+  }
+}
+
 function AIAnswer({ question, onAnswerGenerated }) {
-  const requestInProgress = useRef(false);
-  const [loading, setLoading] = useState(false);
+  const { id, ai_answer: answer } = question;
   const [message, setMessage] = useState("");
+  const pending = useSyncExternalStore(subscribeToRequests, () => pendingAnswers.get(id));
+  const loading = Boolean(pending);
 
-  async function generateAnswer(regenerate = false) {
-    if (requestInProgress.current) return;
+  useEffect(() => {
+    if (!pending) return;
+    let current = true;
+    pending.then(result => {
+      if (!current) return;
+      if (result.answer) onAnswerGenerated(id, result.answer);
+      setMessage(result.message);
+    });
+    return () => { current = false; };
+  }, [id, onAnswerGenerated, pending]);
 
-    if (
-      regenerate &&
-      !window.confirm("Replace the existing AI answer?")
-    ) {
-      return;
-    }
+  function generateAnswer() {
+    if (pendingAnswers.has(id)) return;
+    const regenerate = Boolean(answer);
+    if (regenerate && !window.confirm("Replace the existing AI answer?")) return;
 
-    requestInProgress.current = true;
-    setLoading(true);
-    setMessage("");
-
-    try {
-
-      const { data, error } = await supabase.functions.invoke("swift-action", {
-        body: {
-          questionId: question.id,
-          regenerate
-        }
-      });
-      if (error) {
-
-        let details;
-
-        try {
-          details = await error.context?.json?.();
-        } catch {
-          details = null;
-        }
-
-        throw new Error(details?.error || error.message);
-      }
-
-      if (typeof data?.answer !== "string" || !data.answer.trim()) {
-        throw new Error("No AI answer received.");
-      }
-
-      onAnswerGenerated(question.id, data.answer);
-
-      setMessage(
-        data.cached
-          ? "Loaded saved answer"
-          : "AI answer generated and saved"
-      );
-
-    } catch (error) {
-
-      const details = error instanceof Error ? error.message : "Please try again.";
-      setMessage(`Could not ${regenerate ? "regenerate" : "generate"} the AI answer. ${details}`);
-
-    } finally {
-
-      requestInProgress.current = false;
-      setLoading(false);
-    }
+    const request = requestAnswer(id, regenerate);
+    pendingAnswers.set(id, request);
+    notifyRequestListeners();
+    request.then(() => queueMicrotask(() => {
+      pendingAnswers.delete(id);
+      notifyRequestListeners();
+    }));
   }
 
   return (
 
-    <div className="ai-section">
+    <section className="ai-section">
 
-      <h3>AI Answer</h3>
+      <h4><Icon name="intelligence" /> I.R.I.S. intelligence report</h4>
 
       {question.ai_answer ? (
 
@@ -95,7 +110,7 @@ function AIAnswer({ question, onAnswerGenerated }) {
 
       ) : (
 
-        <p>No AI answer generated yet.</p>
+        <p>No intelligence report yet.</p>
 
       )}
 
@@ -104,22 +119,21 @@ function AIAnswer({ question, onAnswerGenerated }) {
         type="button"
         disabled={loading}
 
-        onClick={() =>
-          generateAnswer(Boolean(question.ai_answer))
-        }
+        onClick={generateAnswer}
       >
 
+        {loading && <IrisLogo />}
         {loading
-          ? "Generating..."
+          ? "I.R.I.S. analyzing question"
           : question.ai_answer
-          ? "Regenerate AI Answer"
-          : "Generate AI Answer"}
+          ? "Reanalyze"
+          : "Ask I.R.I.S."}
 
       </button>
 
-      <p role="status">{loading ? "Generating AI answer…" : message}</p>
+      <p className="feedback" role="status">{loading ? "I.R.I.S. analyzing question" : message}</p>
 
-    </div>
+    </section>
   );
 }
 

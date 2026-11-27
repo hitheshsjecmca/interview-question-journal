@@ -44,22 +44,20 @@ function ResetPassword({ onComplete }) {
   return (
     <div className="card auth-card">
 
-      <h2>Reset Password</h2>
+      <h1>Reset access credentials</h1>
 
       <form onSubmit={handleReset}>
 
-        <input
-          type="password"
-          placeholder="New Password"
+        <label htmlFor="new-password">New password</label>
+        <input id="new-password" type="password"
           value={password}
           autoComplete="new-password"
           onChange={(e) => setPassword(e.target.value)}
           required
         />
 
-        <input
-          type="password"
-          placeholder="Confirm New Password"
+        <label htmlFor="confirm-password">Confirm new password</label>
+        <input id="confirm-password" type="password"
           value={confirmPassword}
           autoComplete="new-password"
           onChange={(e) =>
@@ -69,12 +67,12 @@ function ResetPassword({ onComplete }) {
         />
 
         <button type="submit" disabled={loading}>
-          {loading ? "Updating..." : "Update Password"}
+          {loading ? "Updating..." : "Reset access credentials"}
         </button>
 
       </form>
 
-      <p role="status">{message}</p>
+      <p className="feedback" role="status">{message}</p>
 
     </div>
   );

@@ -1,16 +1,25 @@
-# React + Vite
+﻿# I.R.I.S. — Interview Readiness & Intelligence System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**Analyze. Adapt. Advance.**
 
-Currently, two official plugins are available:
+I.R.I.S. is the product identity of the Interview Question Journal repository. The interface takes visual inspiration from J.A.R.V.I.S. and uses original optical iris and HUD graphics.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Command Center** shows preparation progress, topic distribution, answer statistics, and questions by company. Progress measures the share of questions with a recorded answer.
+- **Company Missions** organizes companies, target roles, and interview dates.
+- **Question Vault** stores, searches, and filters interview questions and operator responses.
+- **I.R.I.S. Intelligence** generates and saves Markdown reports via the existing Supabase Edge Function, `swift-action`.
 
-## React Compiler
+## Local development
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Requires Node.js and npm. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local` for the project's Supabase instance. The Gemini key belongs in the existing Edge Function's server-side configuration.
 
-## Expanding the ESLint configuration
+```sh
+npm ci
+npm run dev
+npm run lint
+npm run build
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The frontend uses React, Vite, Recharts, React Markdown, and remark-gfm. Supabase provides authentication and PostgreSQL access. Account verification and password recovery use the current site's origin, which must be allowed by the Supabase project.
+
+[Production site](https://iris-intertrap.vercel.app/)

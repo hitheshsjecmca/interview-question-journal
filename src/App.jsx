@@ -7,6 +7,8 @@ import Companies from "./components/Companies";
 import Questions from "./components/Questions";
 import Dashboard from "./components/Dashboard";
 import ResetPassword from "./components/ResetPassword";
+import { Brand, IrisLogo } from "./components/Hud";
+import AppLayout from "./components/AppLayout";
 
 function App() {
 
@@ -76,91 +78,39 @@ function App() {
     }
   }
 
-  if (loading) {
-    return <h2>Loading...</h2>;
+  if (loading || recovery || !session) {
+    return (
+      <main className="access-terminal">
+        <div className="terminal-visual">
+          <Brand />
+          <div className="terminal-reactor"><IrisLogo /></div>
+          <p className="eyebrow">Secure access terminal</p>
+          <p className="brand-tagline">Analyze. Adapt. Advance.</p>
+        </div>
+        <div className="terminal-content">
+          {loading ? (
+            <p role="status">Initializing secure session...</p>
+          ) : recovery ? (
+            session ? <ResetPassword onComplete={handlePasswordComplete} /> : (
+              <div className="card auth-card">
+                <h1>Recovery session unavailable</h1>
+                <p role="status">Request a new password reset link.</p>
+                <button onClick={clearRecovery}>Back to authorize access</button>
+              </div>
+            )
+          ) : <Login />}
+        </div>
+      </main>
+    );
   }
 
   return (
-    <div className="container">
-
-      <h1>Interview Question Journal</h1>
-
-      {recovery ? (
-
-        session ? (
-
-          <ResetPassword
-            onComplete={handlePasswordComplete}
-          />
-
-        ) : (
-
-          <div className="card">
-            <p>
-              Recovery session unavailable.
-              Request a new reset link.
-            </p>
-
-            <button onClick={clearRecovery}>
-              Back to Login
-            </button>
-          </div>
-
-        )
-
-      ) : !session ? (
-
-        <Login />
-
-      ) : (
-
-        <>
-
-          <div className="user-header">
-
-            <p>Welcome: {session.user.email}</p>
-
-            <button onClick={logout}>
-              Logout
-            </button>
-
-          </div>
-
-          <p role="status">{message}</p>
-
-          <div className="navbar">
-
-            <button onClick={() => setPage("dashboard")}>
-              Dashboard
-            </button>
-
-            <button onClick={() => setPage("companies")}>
-              Companies
-            </button>
-
-            <button onClick={() => setPage("questions")}>
-              Questions
-            </button>
-
-          </div>
-
-          {page === "dashboard" && (
-            <Dashboard key={session.user.id} />
-          )}
-
-          {page === "companies" && (
-            <Companies key={session.user.id} />
-          )}
-
-          {page === "questions" && (
-            <Questions key={session.user.id} />
-          )}
-
-        </>
-
-      )}
-
-    </div>
+    <AppLayout key={session.user.id} page={page} onNavigate={setPage}
+      email={session.user.email} onEndSession={logout} message={message}>
+      {page === "dashboard" ? <Dashboard key={session.user.id} /> :
+        page === "companies" ? <Companies key={session.user.id} /> :
+        <Questions key={session.user.id} intelligenceOnly={page === "intelligence"} />}
+    </AppLayout>
   );
 }
 

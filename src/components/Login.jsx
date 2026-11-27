@@ -89,17 +89,18 @@ function Login() {
   return (
     <div className="card auth-card">
 
-      <h2>
+      <h1>
         {mode === "login"
-          ? "Login"
+          ? "Authorize access"
           : mode === "register"
-          ? "Register"
-          : "Forgot Password"}
-      </h2>
+          ? "Create operator account"
+          : "Recover access"}
+      </h1>
 
       <form onSubmit={handleSubmit}>
 
-        <input
+        <label htmlFor="operator-email">Email</label>
+        <input id="operator-email"
           type="email"
           placeholder="Email"
           value={email}
@@ -109,7 +110,9 @@ function Login() {
         />
 
         {mode !== "forgot" && (
-          <input
+          <>
+          <label htmlFor="operator-password">Password</label>
+          <input id="operator-password"
             type="password"
             placeholder="Password"
             value={password}
@@ -121,10 +124,13 @@ function Login() {
             }
             required
           />
+          </>
         )}
 
         {mode === "register" && (
-          <input
+          <>
+          <label htmlFor="operator-confirm">Confirm password</label>
+          <input id="operator-confirm"
             type="password"
             placeholder="Confirm Password"
             value={confirmPassword}
@@ -134,44 +140,45 @@ function Login() {
             autoComplete="new-password"
             required
           />
+          </>
         )}
 
         <button type="submit" disabled={loading}>
           {loading
             ? "Please wait..."
             : mode === "login"
-            ? "Login"
+            ? "Authorize access"
             : mode === "register"
-            ? "Register"
+            ? "Create operator account"
             : "Send Reset Link"}
         </button>
 
       </form>
 
-      <p role="status">{message}</p>
+      <p className="feedback" role="status">{message}</p>
 
       {mode === "login" ? (
-        <>
-          <button
+        <div className="auth-links">
+          <button className="secondary"
             onClick={() => changeMode("register")}
             disabled={loading}
           >
-            Create Account
+            Create operator account
           </button>
 
-          <button
+          <button className="secondary"
             onClick={() => changeMode("forgot")}
             disabled={loading}
           >
-            Forgot Password
+            Recover access
           </button>
-        </>
+        </div>
       ) : (
-        <button
+        <button className="secondary"
           onClick={() => changeMode("login")}
           disabled={loading}
         >
-          Back to Login
+          Back to authorize access
         </button>
       )}
 

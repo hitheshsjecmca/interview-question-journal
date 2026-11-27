@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "../lib/supabaseClient";
 import AIAnswer from "./AIAnswer";
 
@@ -18,7 +18,47 @@ const topics = [
   "Other"
 ];
 
-function Questions() {
+function listCompanies() {
+  return supabase.from("companies").select("id, name, role, interview_date").order("name");
+}
+
+function listQuestions(keyword, selectedCompany, selectedTopic, sortOrder) {
+  let query = supabase
+    .from("questions")
+    .select("*, companies(name, role)");
+
+  if (keyword.trim()) {
+
+    query = query.ilike(
+      "question",
+      `%${keyword.trim()}%`
+    );
+  }
+
+  if (selectedCompany) {
+
+    query = query.eq(
+      "company_id",
+      selectedCompany
+    );
+  }
+
+  if (selectedTopic) {
+
+    query = query.eq(
+      "topic",
+      selectedTopic
+    );
+  }
+
+  query = query.order("created_at", {
+    ascending: sortOrder === "oldest"
+  });
+
+  return query;
+}
+
+function Questions({ intelligenceOnly = false }) {
 
   const [companies, setCompanies] = useState([]);
   const [questions, setQuestions] = useState([]);
@@ -38,81 +78,35 @@ function Questions() {
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
 
-  function updateAIAnswer(id, answer) {
+  const updateAIAnswer = useCallback((id, answer) => {
     setQuestions(previousQuestions =>
       previousQuestions.map(q =>
         q.id === id ? { ...q, ai_answer: answer } : q
       )
     );
-  }
+  }, []);
 
-  async function fetchCompanies() {
-
-    const { data, error } = await supabase
-      .from("companies")
-      .select("id, name, role, interview_date")
-      .order("name");
-
-    if (error) {
-      setMessage(error.message);
-    } else {
-      setCompanies(data);
-    }
-  }
-
-  async function fetchQuestions(
-    keyword = search,
-    selectedCompany = filterCompany,
-    selectedTopic = filterTopic,
-    sortOrder = sort
-  ) {
-
-    let query = supabase
-      .from("questions")
-      .select("*, companies(name, role)");
-
-    if (keyword.trim()) {
-
-      query = query.ilike(
-        "question",
-        `%${keyword.trim()}%`
-      );
-    }
-
-    if (selectedCompany) {
-
-      query = query.eq(
-        "company_id",
-        selectedCompany
-      );
-    }
-
-    if (selectedTopic) {
-
-      query = query.eq(
-        "topic",
-        selectedTopic
-      );
-    }
-
-    query = query.order("created_at", {
-      ascending: sortOrder === "oldest"
-    });
-
-    const { data, error } = await query;
-
-    if (error) {
-      setMessage(error.message);
-    } else {
-      setQuestions(data);
-    }
+  async function fetchQuestions(keyword, selectedCompany, selectedTopic, sortOrder) {
+    const { data, error } = await listQuestions(keyword, selectedCompany, selectedTopic, sortOrder);
+    if (error) setMessage(error.message);
+    else setQuestions(data);
   }
 
   useEffect(() => {
-
-    fetchCompanies();
-    fetchQuestions("", "", "", "newest");
-
+    let current = true;
+    async function load() {
+      const [companyResult, questionResult] = await Promise.all([
+        listCompanies(),
+        listQuestions("", "", "", "newest")
+      ]);
+      if (!current) return;
+      if (companyResult.error) setMessage(companyResult.error.message);
+      else setCompanies(companyResult.data);
+      if (questionResult.error) setMessage(questionResult.error.message);
+      else setQuestions(questionResult.data);
+    }
+    load();
+    return () => { current = false; };
   }, []);
 
   function resetForm() {
@@ -178,7 +172,7 @@ function Questions() {
       );
 
       resetForm();
-      await fetchQuestions();
+      await fetchQuestions(search, filterCompany, filterTopic, sort);
     }
 
     setSaving(false);
@@ -220,7 +214,7 @@ function Questions() {
         resetForm();
       }
 
-      await fetchQuestions();
+      await fetchQuestions(search, filterCompany, filterTopic, sort);
     }
 
     setSaving(false);
@@ -233,7 +227,7 @@ function Questions() {
     setSaving(true);
     setMessage("");
 
-    await fetchQuestions();
+    await fetchQuestions(search, filterCompany, filterTopic, sort);
 
     setSaving(false);
   }
@@ -254,9 +248,10 @@ function Questions() {
   }
 
   return (
-    <div>
+    <div className="journal-page">
+      <h1>{intelligenceOnly ? "I.R.I.S. Intelligence" : "Question Vault"}</h1>
 
-      <div className="card">
+      <div className="card" hidden={intelligenceOnly}>
 
         <h2>
           {editingId !== null
@@ -266,9 +261,9 @@ function Questions() {
 
         <form onSubmit={saveQuestion}>
 
-          <label>Select Company</label>
+          <label htmlFor="question-company">Select Company</label>
 
-          <select
+          <select id="question-company"
             value={companyId}
             onChange={(e) => setCompanyId(e.target.value)}
             required
@@ -286,18 +281,18 @@ function Questions() {
 
           </select>
 
-          <label>Question</label>
+          <label htmlFor="question-text">Question</label>
 
-          <textarea
+          <textarea id="question-text"
             placeholder="Enter question"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             required
           />
 
-          <label>Topic</label>
+          <label htmlFor="question-topic">Topic</label>
 
-          <select
+          <select id="question-topic"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             required
@@ -315,9 +310,9 @@ function Questions() {
 
           </select>
 
-          <label>My Answer</label>
+          <label htmlFor="question-answer">Operator response</label>
 
-          <textarea
+          <textarea id="question-answer"
             placeholder="Enter your answer"
             value={myAnswer}
             onChange={(e) => setMyAnswer(e.target.value)}
@@ -351,7 +346,7 @@ function Questions() {
 
         </form>
 
-        <p>{message}</p>
+        <p className="feedback" role="status">{message}</p>
 
       </div>
 
@@ -359,15 +354,17 @@ function Questions() {
 
         <h2>Search and Filters</h2>
 
-        <form onSubmit={applyFilters}>
+        <form className="filter-form" onSubmit={applyFilters}>
 
           <input
             placeholder="Search questions..."
+            aria-label="Search questions"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
 
           <select
+            aria-label="Filter by company"
             value={filterCompany}
             onChange={(e) => setFilterCompany(e.target.value)}
           >
@@ -385,6 +382,7 @@ function Questions() {
           </select>
 
           <select
+            aria-label="Filter by topic"
             value={filterTopic}
             onChange={(e) => setFilterTopic(e.target.value)}
           >
@@ -402,6 +400,7 @@ function Questions() {
           </select>
 
           <select
+            aria-label="Sort questions"
             value={sort}
             onChange={(e) => setSort(e.target.value)}
           >
@@ -430,7 +429,7 @@ function Questions() {
 
       <div className="card">
 
-        <h2>Saved Questions ({questions.length})</h2>
+        <h2>{intelligenceOnly ? "Questions for analysis" : "Saved questions"} ({questions.length})</h2>
 
         {questions.length === 0 && (
           <p>No matching questions found.</p>
@@ -438,32 +437,26 @@ function Questions() {
 
         {questions.map((q) => (
 
-          <div className="question-card" key={q.id}>
-
+          <article className="question-card" key={q.id}>
+            <div className="record-tags">
+              <span className="badge">{q.topic}</span>
+              <span className={q.my_answer?.trim() ? "badge answered" : "badge unanswered"}>
+                {q.my_answer?.trim() ? "Answered" : "Unanswered"}
+              </span>
+            </div>
             <h3>{q.question}</h3>
+            <p className="record-meta">{[q.companies?.name, q.companies?.role].filter(Boolean).join(" / ")}</p>
 
-            <p>Company: {q.companies?.name}</p>
+            <div className="answer-grid">
+              <section className="personal-answer">
+                <h4>Operator response</h4>
+                <p>{q.my_answer || "No operator response recorded."}</p>
+              </section>
+              <AIAnswer question={q} onAnswerGenerated={updateAIAnswer} />
+            </div>
 
-            <p>Role: {q.companies?.role}</p>
-
-            <p>Topic: {q.topic}</p>
-
-            <p>
-              My Answer: {q.my_answer || "Not answered"}
-            </p>
-
-            <AIAnswer
-              question={q}
-              onAnswerGenerated={updateAIAnswer}
-            />
-
-            <p>
-              Created: {
-                new Date(q.created_at).toLocaleDateString()
-              }
-            </p>
-
-            <div className="actions">
+            <p className="record-meta">Created {new Date(q.created_at).toLocaleDateString()}</p>
+            <div className="actions" hidden={intelligenceOnly}>
 
               <button
                 onClick={() => editQuestion(q)}
@@ -481,9 +474,7 @@ function Questions() {
               </button>
 
             </div>
-
-          </div>
-
+          </article>
         ))}
 
       </div>

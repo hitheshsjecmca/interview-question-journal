@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabaseClient";
 
+function loadCompanies() {
+  return supabase.from("companies").select("*").order("interview_date", { ascending: false });
+}
+
 function Companies() {
 
   const [name, setName] = useState("");
@@ -14,10 +18,7 @@ function Companies() {
 
   async function fetchCompanies() {
 
-    const { data, error } = await supabase
-      .from("companies")
-      .select("*")
-      .order("interview_date", { ascending: false });
+    const { data, error } = await loadCompanies();
 
     if (error) {
       setMessage(error.message);
@@ -27,7 +28,15 @@ function Companies() {
   }
 
   useEffect(() => {
-    fetchCompanies();
+    let current = true;
+    async function load() {
+      const { data, error } = await loadCompanies();
+      if (!current) return;
+      if (error) setMessage(error.message);
+      else setCompanies(data);
+    }
+    load();
+    return () => { current = false; };
   }, []);
 
   function resetForm() {
@@ -142,7 +151,8 @@ function Companies() {
   }
 
   return (
-    <div>
+    <div className="journal-page">
+      <h1>Company Missions</h1>
 
       <div className="card">
 
@@ -154,21 +164,24 @@ function Companies() {
 
         <form onSubmit={saveCompany}>
 
-          <input
+          <label htmlFor="company-name">Company name</label>
+          <input id="company-name"
             placeholder="Company name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
           />
 
-          <input
+          <label htmlFor="company-role">Job role</label>
+          <input id="company-role"
             placeholder="Job role"
             value={role}
             onChange={(e) => setRole(e.target.value)}
             required
           />
 
-          <input
+          <label htmlFor="company-date">Interview date</label>
+          <input id="company-date"
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
@@ -200,17 +213,19 @@ function Companies() {
 
         </form>
 
-        <p>{message}</p>
+        <p className="feedback" role="status">{message}</p>
 
       </div>
 
       <div className="card">
 
-        <h2>Saved Companies ({companies.length})</h2>
+        <h2>Mission dossiers ({companies.length})</h2>
+        {companies.length === 0 && <p>No companies added yet.</p>}
+        <div className="company-grid">
 
         {companies.map((company) => (
 
-          <div className="company" key={company.id}>
+          <article className="company" key={company.id}>
 
             <h3>{company.name}</h3>
 
@@ -236,10 +251,9 @@ function Companies() {
               </button>
 
             </div>
-
-          </div>
-
+          </article>
         ))}
+        </div>
 
       </div>
 
